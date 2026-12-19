@@ -4,25 +4,23 @@ name: PIYASBOT APK Builder
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
-      - master
+    branches: [main, master]
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Java 17
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Python 3.11
+      - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -33,17 +31,20 @@ jobs:
       - name: Unzip Project
         run: |
           mkdir -p source
-          unzip -o PIYASBOT-GitHub-APK-Builder-MERGED.zip -d source
-          echo "ZIP extraction completed"
+          unzip -q -o PIYASBOT-GitHub-APK-Builder-MERGED.zip -d source
           test -f source/settings.gradle
-          test -f source/build.gradle
           test -f source/app/build.gradle
 
       - name: Setup Android SDK
-        run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          yes | sdkmanager --licenses || true
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+        uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platform-tools
+            platforms;android-34
+            build-tools;34.0.0
+
+      - name: Accept SDK Licenses
+        run: yes | sdkmanager --licenses || true
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -51,8 +52,7 @@ jobs:
           gradle-version: '8.7'
 
       - name: Build APK
-        run: |
-          gradle -p source assembleDebug --no-daemon
+        run: gradle -p source assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

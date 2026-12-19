@@ -25,8 +25,6 @@ jobs:
           ZIP_FILE=$(ls *.zip | head -n 1)
           echo "Unzipping: $ZIP_FILE"
           unzip -o "$ZIP_FILE" -d extracted_app
-          echo "--- Files inside ZIP ---"
-          find extracted_app -maxdepth 3
 
       - name: Build Debug APK
         run: |
@@ -38,18 +36,15 @@ jobs:
             chmod +x gradlew
             ./gradlew assembleDebug
           else
-            echo "gradlew not found! Checking for build.gradle..."
-            GRADLE_PATH=$(find extracted_app -name "build.gradle" -o -name "build.gradle.kts" | head -n 1)
-            if [ -z "$GRADLE_PATH" ]; then
-              echo "Error: No Android project (gradlew or build.gradle) found inside the ZIP!"
-              exit 1
+            SETTINGS_PATH=$(find extracted_app -name "settings.gradle" -o -name "settings.gradle.kts" | head -n 1)
+            if [ -n "$SETTINGS_PATH" ]; then
+              PROJECT_DIR=$(dirname "$SETTINGS_PATH")
+            else
+              PROJECT_DIR="extracted_app"
             fi
-            PROJECT_DIR=$(dirname "$GRADLE_PATH")
-            echo "Found build.gradle in: $PROJECT_DIR"
+            echo "Building root project in: $PROJECT_DIR"
             cd "$PROJECT_DIR"
-            gradle wrapper
-            chmod +x gradlew
-            ./gradlew assembleDebug
+            gradle assembleDebug
           fi
 
       - name: Upload APK

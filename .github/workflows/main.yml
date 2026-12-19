@@ -1,64 +1,45 @@
-
-name: PIYASBOT APK Builder
+name: Build APK from ZIP
 
 on:
-  workflow_dispatch:
   push:
-    branches: [main, master]
+    branches: [ main, master ]
+  workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Java 17
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: 'temurin'
           java-version: '17'
 
-      - name: Python 3.11
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install Unzip
-        run: sudo apt-get update && sudo apt-get install -y unzip
-
-      - name: Extract ZIP
+      - name: Unzip project file
         run: |
-          mkdir -p source
-          unzip -o PIYASBOT-GitHub-APK-Builder-MERGED.zip -d source
-          test -f source/settings.gradle
-          test -f source/app/build.gradle
+          mkdir -p extracted_app
+          ZIP_FILE=$(ls *.zip | head -n 1)
+          echo "Unzipping: $ZIP_FILE"
+          unzip -o "$ZIP_FILE" -d extracted_app
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android Packages
+      - name: Build Debug APK
         run: |
-          set -e
-          yes | sdkmanager --licenses || true
-          sdkmanager --install \
-            "platform-tools" \
-            "platforms;android-34" \
-            "build-tools;34.0.0"
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
-
-      - name: Build APK
-        run: |
-          gradle -p source assembleDebug --no-daemon
+          PROJECT_DIR=$(find extracted_app -name "gradlew" -type f | head -n 1 | xargs dirname)
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "Error: gradlew file not found inside the ZIP!"
+            exit 1
+          fi
+          echo "Project directory: $PROJECT_DIR"
+          cd "$PROJECT_DIR"
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: PIYASBOT-APK
-          path: source/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+          name: app-debug-apk
+          path: extracted_app/**/outputs/apk/debug/*.apk

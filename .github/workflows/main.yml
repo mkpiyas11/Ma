@@ -1,3 +1,4 @@
+
 name: PIYASBOT APK Builder
 
 on:
@@ -9,8 +10,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+
     steps:
-      - name: Checkout
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
       - name: Setup Java 17
@@ -24,36 +29,42 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Verify Python
-        run: |
-          python --version
-          python3.11 --version
-          echo "$(dirname "$(which python)")" >> $GITHUB_PATH
-          sudo ln -sf "$(which python)" /usr/local/bin/python3.11
-
       - name: Install Unzip
         run: |
           sudo apt-get update
           sudo apt-get install -y unzip
 
-      - name: Extract ZIP
+      - name: Unzip Project
         run: |
           mkdir -p extracted_app
           unzip -o PIYASBOT-GitHub-APK-Builder-MERGED.zip -d extracted_app
           test -f extracted_app/settings.gradle
           test -f extracted_app/app/build.gradle
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Configure Android SDK
+        run: |
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)
+          test -x "$SDKMANAGER"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" --install \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0"
 
       - name: Setup Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
+      - name: Verify Python
+        run: |
+          python --version
+          python3.11 --version
+
       - name: Build Debug APK
         run: |
-          python3.11 --version
           gradle -p extracted_app assembleDebug --no-daemon
 
       - name: Upload APK

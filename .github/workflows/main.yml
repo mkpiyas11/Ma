@@ -25,18 +25,32 @@ jobs:
           ZIP_FILE=$(ls *.zip | head -n 1)
           echo "Unzipping: $ZIP_FILE"
           unzip -o "$ZIP_FILE" -d extracted_app
+          echo "--- Files inside ZIP ---"
+          find extracted_app -maxdepth 3
 
       - name: Build Debug APK
         run: |
-          PROJECT_DIR=$(find extracted_app -name "gradlew" -type f | head -n 1 | xargs dirname)
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "Error: gradlew file not found inside the ZIP!"
-            exit 1
+          GRADLEW_PATH=$(find extracted_app -name "gradlew" -type f | head -n 1)
+          if [ -n "$GRADLEW_PATH" ]; then
+            PROJECT_DIR=$(dirname "$GRADLEW_PATH")
+            echo "Found gradlew in: $PROJECT_DIR"
+            cd "$PROJECT_DIR"
+            chmod +x gradlew
+            ./gradlew assembleDebug
+          else
+            echo "gradlew not found! Checking for build.gradle..."
+            GRADLE_PATH=$(find extracted_app -name "build.gradle" -o -name "build.gradle.kts" | head -n 1)
+            if [ -z "$GRADLE_PATH" ]; then
+              echo "Error: No Android project (gradlew or build.gradle) found inside the ZIP!"
+              exit 1
+            fi
+            PROJECT_DIR=$(dirname "$GRADLE_PATH")
+            echo "Found build.gradle in: $PROJECT_DIR"
+            cd "$PROJECT_DIR"
+            gradle wrapper
+            chmod +x gradlew
+            ./gradlew assembleDebug
           fi
-          echo "Project directory: $PROJECT_DIR"
-          cd "$PROJECT_DIR"
-          chmod +x gradlew
-          ./gradlew assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
